@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Relaxation App — Ambient Noise Mixer (PWA)</title>
+<meta name="description" content="Mix and save endless relaxing soundscapes. Install as an app, works offline. Rain, thunder, ocean, birds, fireplace, wind, crickets, stream, train, coffee shop, white/pink noise, singing bowl." />
+<meta name="theme-color" content="#0f1020" id="themeColor" />
+
+<style>
+  :root{
+    --bg-1:#0f1020; --bg-2:#0b0c18; --fg:#e8ecff; --muted:#a9b0d0; --accent:#7cd4ff; --card:rgba(255,255,255,0.08); --card-2:rgba(255,255,255,0.06); --ring:rgba(124,212,255,0.7);
+  }
+  :root[data-theme="day"]{
+    --bg-1:#f7fbff; --bg-2:#eaf2ff; --fg:#0b1220; --muted:#5a6a8a; --accent:#1e88ff; --card:rgba(0,0,0,0.05); --card-2:rgba(0,0,0,0.04); --ring:rgba(30,136,255,0.6);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Helvetica,Arial,sans-serif;color:var(--fg);background:radial-gradient(1200px 800px at 20% 10%, var(--bg-2) 0%, var(--bg-1) 60%),linear-gradient(180deg,var(--bg-1),var(--bg-2));overflow:hidden}
+  #bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;filter:blur(24px) saturate(1.15) contrast(1.05) opacity(0.85)}
+  .app{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:14px;height:100vh;display:grid;grid-template-rows:auto auto 1fr auto;gap:14px}
+  header,footer{padding:12px 14px;border-radius:18px;background:var(--card);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.08)}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header h1{font-size:clamp(18px,3vw,26px);margin:0}
+  .subtle{color:var(--muted);font-size:13px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.06);color:inherit;padding:9px 12px;border-radius:12px;cursor:pointer;transition:transform .08s ease, background .2s ease, border-color .2s ease}
+  .btn:hover{background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.2)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{border-color:var(--ring);box-shadow:0 0 0 6px rgba(124,212,255,0.12) inset}
+  .pill{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);font-size:12px;display:flex;align-items:center;gap:8px}
+  .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(0,0,0,.35);padding:2px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.15)}
+  .controls{display:grid;grid-template-columns:3fr 1fr;gap:14px;height:min(66vh,560px)}
+  @media (max-width:960px){.controls{grid-template-columns:1fr;height:auto}}
+  .mixers{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media (max-width:1200px){.mixers{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width:720px){.mixers{grid-template-columns:1fr}}
+  .card{background:var(--card-2);border-radius:16px;padding:12px 12px 14px;display:grid;grid-template-rows:auto 1fr auto;gap:8px;min-height:150px;border:1px solid rgba(255,255,255,0.08)}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .title{font-weight:600;letter-spacing:.2px}
+  .slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:999px;background:rgba(255,255,255,.18);outline:none}
+  .slider::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--accent);box-shadow:0 0 0 6px rgba(124,212,255,0.15);transition:transform .15s ease}
+  .slider:active::-webkit-slider-thumb{transform:scale(1.08)}
+  .slider::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--accent)}
+  .switch{position:relative;width:42px;height:24px;background:rgba(255,255,255,0.18);border-radius:999px;border:1px solid rgba(255,255,255,0.12);cursor:pointer}
+  .switch .dot{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .18s ease}
+  .switch.on{background:rgba(124,212,255,0.5);border-color:var(--ring)}
+  .switch.on .dot{left:20px}
+  .small{font-size:12px;color:var(--muted)}
+  footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  /* Ad spaces */
+  .ad{background:rgba(0,0,0,0.2);border:1px dashed rgba(255,255,255,0.3);border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+  .ad.banner{height:90px}
+  .ad.square{height:250px}
+  @media (max-width:720px){.ad.banner{display:none}}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="app">
+  <!-- TOP BANNER 728x90 -->
+  <div class="ad banner" id="ad-banner">728×90 Ad Space</div>
+
+  <header>
+    <div>
+      <h1>Relaxation App — Ambient Mixer</h1>
+      <div class="subtle">Installable PWA • Works offline (with sw.js) • Endless looping sounds • Shareable mixes</div>
+    </div>
+    <div class="toolbar">
+      <button id="playPause" class="btn primary" aria-pressed="false">▶ Play</button>
+      <div class="pill">Master <input id="master" type="range" min="0" max="1" step="0.01" value="0.9" class="slider" style="width:160px;vertical-align:middle"/></div>
+      <button id="savePreset" class="btn" title="Save current mix in your browser">💾 Save</button>
+      <button id="loadPreset" class="btn" title="Load your saved mix">📂 Load</button>
+      <button id="shareLink" class="btn" title="Share this exact mix with a link">🔗 Share</button>
+      <button id="timer" class="btn" title="Timer / Pomodoro">⏱️ 25:00</button>
+      <button id="themeToggle" class="btn" title="Toggle Day/Night">🌗 Day</button>
+      <button id="installBtn" class="btn" title="Install as app (PWA)" disabled>⬇️ Install</button>
+    </div>
+  </header>
+
+  <main class="controls">
+    <section>
+      <div class="mixers" id="controls"></div>
+    </section>
+    <aside class="card" style="display:grid;grid-template-rows:auto auto 1fr;gap:10px">
+      <div class="title">ADVERTISEMENT</div>
+      <div class="ad square" id="ad-square">300×250 Ad Space</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="title">Tips</div>
+        <div class="small">Press <span class="kbd">1</span>…<span class="kbd">9</span>/<span class="kbd">0</span> then <span class="kbd">-</span>/<span class="kbd">=</span> to toggle sounds. <span class="kbd">↑/↓</span> adjust volume. <span class="kbd">Space</span> Play/Pause.</div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div class="small">Single‑file page • Procedural audio • Installable • Offline with sw.js</div>
+    <div class="small">Theme adapts Day/Night • Local presets • Shareable URLs</div>
+  </footer>
+</div>
+
+<script>
+/**********************
+ * Background animation
+ **********************/
+(function bgBlobs(){
+  const c = document.getElementById('bg');
+  const ctx = c.getContext('2d');
+  let w,h,t=0; const blobs=[]; let theme = 'night';
+  function resize(){ w=c.width=innerWidth; h=c.height=innerHeight }
+  addEventListener('resize', resize, {passive:true}); resize();
+  function resetBlobs(){ blobs.length=0; const n=8; for(let i=0;i<n;i++){ blobs.push({ x:Math.random()*w, y:Math.random()*h, r:120+Math.random()*220, dx:(Math.random()*2-1)*0.25, dy:(Math.random()*2-1)*0.25, p:Math.random()*Math.PI*2 }); } }
+  resetBlobs();
+  function loop(){ t+=0.003; ctx.clearRect(0,0,w,h); for(const b of blobs){ b.x+=b.dx; b.y+=b.dy; b.p+=0.005; if(b.x<-200) b.x=w+200; if(b.x>w+200) b.x=-200; if(b.y<-200) b.y=h+200; if(b.y>h+200) b.y=-200; const grd=ctx.createRadialGradient(b.x,b.y,Math.max(10,b.r*0.2), b.x,b.y,b.r); if(theme==='day'){ grd.addColorStop(0, `hsla(${( (b.x/w)*60 + 180 )%360},90%,60%,0.12)`); grd.addColorStop(1, `hsla(${( (b.y/h)*60 + 220 )%360},90%,55%,0)`);} else { grd.addColorStop(0, `hsla(${( (b.x/w)*120 + (b.y/h)*120 + (t*360) )%360},80%,60%,0.12)`); grd.addColorStop(1, `hsla(${( (b.x/w)*120 + 40 )%360},80%,50%,0)`);} ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fill(); }
+    requestAnimationFrame(loop); }
+  loop();
+  window.__setBgTheme = (th)=>{ theme = th; };
+})();
+</script>
+
+<script>
+/**********************
+ * Audio Engine (procedural, endless, copyright‑free)
+ **********************/
+const SOUND_DEFS = [
+  { key:'rain', label:'Rain', icon:'🌧️', color:'#7cd4ff' },
+  { key:'thunder', label:'Thunder', icon:'⛈️', color:'#a78bfa' },
+  { key:'ocean', label:'Ocean', icon:'🌊', color:'#7dd3fc' },
+  { key:'birds', label:'Birds', icon:'🐦', color:'#86efac' },
+  { key:'fireplace', label:'Fireplace', icon:'🔥', color:'#fca5a5' },
+  { key:'wind', label:'Wind', icon:'🌬️', color:'#93c5fd' },
+  { key:'crickets', label:'Night Crickets', icon:'🦗', color:'#c4b5fd' },
+  { key:'stream', label:'Stream', icon:'🏞️', color:'#99f6e4' },
+  { key:'train', label:'Train Carriage', icon:'🚆', color:'#facc15' },
+  { key:'coffee', label:'Coffee Shop', icon:'☕', color:'#fcd34d' },
+  { key:'white', label:'White Noise', icon:'⚪', color:'#e5e7eb' },
+  { key:'pink', label:'Pink Noise', icon:'🩷', color:'#f9a8d4' },
+  { key:'bowl', label:'Singing Bowl', icon:'🕉️', color:'#f59e0b' },
+];
+
+let ctx, masterGain; let isPlaying=false;
+function ensureAudio(){ if(!ctx){ ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'}); masterGain = ctx.createGain(); const masterEl=document.getElementById('master'); const mv = masterEl? parseFloat(masterEl.value) : 0.9; masterGain.gain.value = mv; masterGain.connect(ctx.destination);} }
+window.ensureAudio = ensureAudio;
+function mkGain(v=0){ const g=ctx.createGain(); g.gain.value=v; return g; }
+function mkFilter(type,freq,q=1){ const f=ctx.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q; return f; }
+function noiseBuffer(kind='white', secs=3){ const len = Math.floor(ctx.sampleRate*secs); const b = ctx.createBuffer(1,len,ctx.sampleRate); const d=b.getChannelData(0); let lastOut=0; for(let i=0;i<len;i++){ const white=Math.random()*2-1; if(kind==='white') d[i]=white; else if(kind==='pink'){ lastOut = 0.99765*lastOut + 0.0990460*white; d[i]=lastOut; } else if(kind==='brown'){ lastOut += white/5; d[i]=Math.max(-1,Math.min(1,lastOut)); } } return b; }
+
+/******** Generators ********/ 
+function startRain(node){ const s=ctx.createBufferSource(); s.buffer=noiseBuffer('pink',2); s.loop=true; const hp=mkFilter('highpass',400); const bp=mkFilter('bandpass',2000,0.5); const g=mkGain(0.7); const lfo=ctx.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.18; const lg=mkGain(0.15); lfo.connect(lg).connect(g.gain); s.connect(hp).connect(bp).connect(g).connect(node); s.start(); lfo.start(); let tmr; function drip(){ const now=ctx.currentTime; const o=ctx.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(2000+Math.random()*1500,now); const eg=mkGain(); eg.gain.setValueAtTime(0,now); eg.gain.linearRampToValueAtTime(0.12,now+0.01); eg.gain.exponentialRampToValueAtTime(0.0001,now+0.25); const hp2=mkFilter('highpass',1200); o.connect(hp2).connect(eg).connect(node); o.start(now); o.stop(now+0.3); tmr=setTimeout(drip,400+Math.random()*800);} drip(); return ()=>{try{s.stop()}catch{}; try{lfo.stop()}catch{}; clearTimeout(tmr);} }
+function startThunder(node){ const g=mkGain(0.5); const r=ctx.createBufferSource(); r.buffer=noiseBuffer('brown',3); r.loop=true; const lp=mkFilter('lowpass',120); r.connect(lp).connect(g).connect(node); r.start(); let tmr; function crack(){ const now=ctx.currentTime; const n=ctx.createBufferSource(); n.buffer=noiseBuffer('white',1); const bp=mkFilter('bandpass',800+Math.random()*1200,2); const e=mkGain(); e.gain.setValueAtTime(0.0001,now); e.gain.exponentialRampToValueAtTime(0.6,now+0.2+Math.random()*0.4); e.gain.exponentialRampToValueAtTime(0.0001,now+0.8+Math.random()*0.7); n.connect(bp).connect(e).connect(node); n.start(now); n.stop(now+1.6); tmr=setTimeout(crack,8000+Math.random()*12000);} tmr=setTimeout(crack,3000+Math.random()*6000); return ()=>{try{r.stop()}catch{}; clearTimeout(tmr);} }
+function startOcean(node){ const s=ctx.createBufferSource(); s.buffer=noiseBuffer('pink',2.5); s.loop=true; const lp=mkFilter('lowpass',900); const g=mkGain(0.7); const lfo=ctx.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.08; const lg=mkGain(0.35); lfo.connect(lg).connect(g.gain); s.connect(lp).connect(g).connect(node); s.start(); lfo.start(); return ()=>{try{s.stop()}catch{}; try{lfo.stop()}catch{}} }
+function startBirds(node){ let tmrs=[]; function chirp(){ const now=ctx.currentTime; const o=ctx.createOscillator(); o.type='sine'; const f0=1200+Math.random()*1600; o.frequency.setValueAtTime(f0,now); o.frequency.exponentialRampToValueAtTime(f0*0.4,now+0.22); const g=mkGain(); g.gain.setValueAtTime(0.0001,now); g.gain.exponentialRampToValueAtTime(0.4,now+0.02); g.gain.exponentialRampToValueAtTime(0.0001,now+0.28); const hp=mkFilter('highpass',900); o.connect(hp).connect(g).connect(node); o.start(now); o.stop(now+0.35); tmrs.push(setTimeout(chirp,300+Math.random()*1200)); } tmrs.push(setTimeout(chirp,400)); return ()=>tmrs.forEach(clearTimeout) }
+function startFireplace(node){ const hiss=ctx.createBufferSource(); hiss.buffer=noiseBuffer('white',2); hiss.loop=true; const lp=mkFilter('lowpass',4000); const g=mkGain(0.2); hiss.connect(lp).connect(g).connect(node); hiss.start(); let tmrs=[]; function crackle(){ const now=ctx.currentTime; const n=ctx.createBufferSource(); n.buffer=noiseBuffer('white',1); const bp=mkFilter('bandpass',3000+Math.random()*2000,4); const e=mkGain(); e.gain.setValueAtTime(0.0001,now); e.gain.exponentialRampToValueAtTime(0.5,now+0.005); e.gain.exponentialRampToValueAtTime(0.0001,now+0.12+Math.random()*0.1); n.connect(bp).connect(e).connect(node); n.start(now); n.stop(now+0.25); tmrs.push(setTimeout(crackle,50+Math.random()*300)); } tmrs.push(setTimeout(crackle,100)); return ()=>{try{hiss.stop()}catch{}; tmrs.forEach(clearTimeout);} }
+function startWind(node){ const s=ctx.createBufferSource(); s.buffer=noiseBuffer('pink',3); s.loop=true; const lp=mkFilter('lowpass',600); const g=mkGain(0.6); const lfo=ctx.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.05; const lg=mkGain(0.45); lfo.connect(lg).connect(g.gain); s.connect(lp).connect(g).connect(node); s.start(); lfo.start(); return ()=>{try{s.stop()}catch{}; try{lfo.stop()}catch{}} }
+function startCrickets(node){ let tmrs=[]; function chirp(){ const now=ctx.currentTime; const o=ctx.createOscillator(); o.type='square'; const base=4000+Math.random()*500; o.frequency.setValueAtTime(base,now); const g=mkGain(); g.gain.setValueAtTime(0.0001,now); g.gain.exponentialRampToValueAtTime(0.25,now+0.005); g.gain.exponentialRampToValueAtTime(0.0001,now+0.06); const hp=mkFilter('highpass',2000); o.connect(hp).connect(g).connect(node); o.start(now); o.stop(now+0.08); const burst=3+Math.floor(Math.random()*3); for(let i=1;i<burst;i++){ const t=0.08*i; const o2=ctx.createOscillator(); o2.type='square'; o2.frequency.setValueAtTime(base+Math.random()*100,now+t); const g2=mkGain(); g2.gain.setValueAtTime(0.0001,now+t); g2.gain.exponentialRampToValueAtTime(0.25,now+t+0.005); g2.gain.exponentialRampToValueAtTime(0.0001,now+t+0.06); o2.connect(hp).connect(g2).connect(node); o2.start(now+t); o2.stop(now+t+0.08);} tmrs.push(setTimeout(chirp,500+Math.random()*800)); } tmrs.push(setTimeout(chirp,200)); return ()=>tmrs.forEach(clearTimeout) }
+function startStream(node){ const s=ctx.createBufferSource(); s.buffer=noiseBuffer('white',2.5); s.loop=true; const bp=mkFilter('bandpass',500,0.6); const g=mkGain(0.5); s.connect(bp).connect(g).connect(node); s.start(); return ()=>{try{s.stop()}catch{}} }
+function startTrain(node){ const s=ctx.createOscillator(); s.type='sine'; s.frequency.value=80; const g=mkGain(0.2); const trem=ctx.createOscillator(); trem.type='sine'; trem.frequency.value=2.2; const tremG=mkGain(0.2); trem.connect(tremG).connect(g.gain); const clackInt = setInterval(()=>{ const now=ctx.currentTime; const n=ctx.createBufferSource(); n.buffer=noiseBuffer('white',0.2); const bp=mkFilter('bandpass',1800,6); const e=mkGain(); e.gain.setValueAtTime(0.0001,now); e.gain.exponentialRampToValueAtTime(0.3,now+0.005); e.gain.exponentialRampToValueAtTime(0.0001,now+0.09); n.connect(bp).connect(e).connect(node); n.start(now); n.stop(now+0.12); }, 500); s.connect(g).connect(node); s.start(); trem.start(); return ()=>{try{s.stop()}catch{}; try{trem.stop()}catch{}; clearInterval(clackInt);} }
+function startCoffee(node){ const g=mkGain(0.6); const bands=[400,800,1400].map(f=>{ const s=ctx.createBufferSource(); s.buffer=noiseBuffer('white',2); s.loop=true; const bp=mkFilter('bandpass',f,1.2); const l=ctx.createOscillator(); l.type='sine'; l.frequency.value=0.15+Math.random()*0.25; const lg=mkGain(0.25); const gg=mkGain(0.25+Math.random()*0.25); l.connect(lg).connect(gg.gain); s.connect(bp).connect(gg).connect(g); s.start(); l.start(); return ()=>{try{s.stop()}catch{}; try{l.stop()}catch{}} }); g.connect(node); let tmrs=[]; function clink(){ const now=ctx.currentTime; const o=ctx.createOscillator(); o.type='sine'; const f=1200+Math.random()*2000; o.frequency.setValueAtTime(f,now); const e=mkGain(); e.gain.setValueAtTime(0.0001,now); e.gain.exponentialRampToValueAtTime(0.4,now+0.005); e.gain.exponentialRampToValueAtTime(0.0001,now+0.2); const hp=mkFilter('highpass',1000); o.connect(hp).connect(e).connect(node); o.start(now); o.stop(now+0.25); tmrs.push(setTimeout(clink,5000+Math.random()*8000)); } tmrs.push(setTimeout(clink,2000+Math.random()*4000)); return ()=>{bands.forEach(fn=>fn()); tmrs.forEach(clearTimeout);} }
+function startWhite(node){ const s=ctx.createBufferSource(); s.buffer=noiseBuffer('white',3); s.loop=true; const g=mkGain(0.6); s.connect(g).connect(node); s.start(); return ()=>{try{s.stop()}catch{}} }
+function startPink(node){ const s=ctx.createBufferSource(); s.buffer=noiseBuffer('pink',3); s.loop=true; const g=mkGain(0.6); s.connect(g).connect(node); s.start(); return ()=>{try{s.stop()}catch{}} }
+function startBowl(node){ let tmrs=[]; function strike(){ const now=ctx.currentTime; const o=ctx.createOscillator(); o.type='sine'; const g=mkGain(); o.frequency.setValueAtTime(440,now); o.frequency.exponentialRampToValueAtTime(330, now+4); g.gain.setValueAtTime(0.0001,now); g.gain.exponentialRampToValueAtTime(0.8, now+0.02); g.gain.exponentialRampToValueAtTime(0.0001, now+6); const lp=mkFilter('lowpass',2000); o.connect(lp).connect(g).connect(node); o.start(now); o.stop(now+6.2); tmrs.push(setTimeout(strike, 12000 + Math.random()*6000)); } tmrs.push(setTimeout(strike,1000)); return ()=>tmrs.forEach(clearTimeout); }
+const STARTERS={ rain:startRain, thunder:startThunder, ocean:startOcean, birds:startBirds, fireplace:startFireplace, wind:startWind, crickets:startCrickets, stream:startStream, train:startTrain, coffee:startCoffee, white:startWhite, pink:startPink, bowl:startBowl };
+</script>
+
+<script>
+/**************** UI + Wiring ****************/
+const controlsEl=document.getElementById('controls'); const state={}; let theme='night';
+function createChannel(def, index){ const wrap=document.createElement('div'); wrap.className='card'; wrap.style.borderTop=`3px solid ${def.color}`; const top=document.createElement('div'); top.className='row'; const title=document.createElement('div'); title.className='title'; title.textContent=`${def.icon} ${def.label}`; const sw=document.createElement('div'); sw.className='switch'; sw.setAttribute('role','switch'); sw.setAttribute('aria-checked','false'); const dot=document.createElement('div'); dot.className='dot'; sw.appendChild(dot); sw.addEventListener('click', ()=>toggle(def.key)); top.appendChild(title); top.appendChild(sw); const middle=document.createElement('div'); const slider=document.createElement('input'); slider.type='range'; slider.min=0; slider.max=1; slider.step=0.01; slider.value=0.6; slider.className='slider'; slider.ariaLabel=def.label+' volume'; middle.appendChild(slider); const bottom=document.createElement('div'); bottom.className='row subtle'; const left=document.createElement('div'); left.textContent='Volume'; const right=document.createElement('div'); right.textContent='Off'; right.id=`status-${def.key}`; bottom.appendChild(left); bottom.appendChild(right); wrap.appendChild(top); wrap.appendChild(middle); wrap.appendChild(bottom); controlsEl.appendChild(wrap); const g={running:false, gainNode:null, stopFn:null, wrap, slider, switchEl:sw, status:right}; slider.addEventListener('input', ()=>{ if(g.gainNode) g.gainNode.gain.value=parseFloat(slider.value); saveToHash(); }); state[def.key]=g; wrap.tabIndex=0; wrap.addEventListener('focus', ()=> selectedIndex=index ); }
+SOUND_DEFS.forEach(createChannel);
+function setSwitch(el,on){ el.classList.toggle('on',!!on); el.setAttribute('aria-checked',!!on); }
+function setStatus(g,on){ g.status.textContent = on? `${(g.slider.value*100)|0}%` : 'Off'; }
+
+function toggle(key){ window.ensureAudio(); const g=state[key]; if(!g.running){ startSound(key); } else { stopSound(key); } saveToHash(); }
+function startSound(key){ window.ensureAudio(); const ch=state[key]; if(ch.running) return; const starter=STARTERS[key]; const gain=ctx.createGain(); gain.gain.value=parseFloat(ch.slider.value); const stopFn=starter(gain); gain.connect(masterGain); ch.gainNode=gain; ch.stopFn=stopFn; ch.running=true; setSwitch(ch.switchEl,true); setStatus(ch,true); }
+function stopSound(key){ const ch=state[key]; if(!ch.running) return; try{ch.stopFn&&ch.stopFn()}catch{}; try{ch.gainNode&&ch.gainNode.disconnect()}catch{}; ch.running=false; setSwitch(ch.switchEl,false); setStatus(ch,false); }
+
+// Global controls
+const playBtn=document.getElementById('playPause');
+playBtn.addEventListener('click', async ()=>{ window.ensureAudio(); if(!isPlaying){ await ctx.resume(); isPlaying=true; playBtn.textContent='⏸ Pause'; playBtn.setAttribute('aria-pressed','true'); const anyRunning=Object.values(state).some(ch=>ch.running); if(!anyRunning){ ['rain','ocean','fireplace','wind'].forEach(k=>startSound(k)); } } else { await ctx.suspend(); isPlaying=false; playBtn.textContent='▶ Play'; playBtn.setAttribute('aria-pressed','false'); } });
+
+document.getElementById('master').addEventListener('input', e=>{ window.ensureAudio(); masterGain.gain.value=parseFloat(e.target.value); saveToHash(); });
+
+/************ Presets ************/
+function getState(){ return { master: parseFloat(document.getElementById('master').value), theme, channels: SOUND_DEFS.map(d=>({ key:d.key, vol: parseFloat(state[d.key].slider.value), on: !!state[d.key].running })) }; }
+function loadState(obj){ if(!obj) return; document.getElementById('master').value = obj.master ?? 0.9; window.ensureAudio(); masterGain.gain.value=parseFloat(document.getElementById('master').value); theme = obj.theme || 'night'; applyTheme(theme); SOUND_DEFS.forEach(d=>{ const sv=obj.channels.find(c=>c.key===d.key); if(!sv) return; state[d.key].slider.value=sv.vol; if(sv.on) startSound(d.key); else stopSound(d.key); }); }
+const LS_KEY='relaxation-app-preset-v1';
+document.getElementById('savePreset').addEventListener('click', ()=>{ localStorage.setItem(LS_KEY, JSON.stringify(getState())); flash('Preset saved locally.'); });
+document.getElementById('loadPreset').addEventListener('click', ()=>{ const data=localStorage.getItem(LS_KEY); if(!data) return flash('No preset saved yet.'); try{ loadState(JSON.parse(data)); flash('Preset loaded.'); } catch { flash('Could not load preset.'); } });
+
+/************ Shareable Links ************/
+function saveToHash(){ const s=getState(); const obj={ m:s.master, t:s.theme, c:s.channels.map(ch=>({k:ch.key,v:ch.vol,o:ch.on?1:0})) }; const enc=encodeURIComponent(btoa(JSON.stringify(obj))); history.replaceState(null,'',`#${enc}`); }
+function loadFromHash(){ const h=location.hash.slice(1); if(!h) return false; try{ const obj=JSON.parse(atob(decodeURIComponent(h))); document.getElementById('master').value=obj.m??0.9; window.ensureAudio(); masterGain.gain.value=parseFloat(document.getElementById('master').value); theme = obj.t||'night'; applyTheme(theme); obj.c.forEach(ch=>{ const st=state[ch.k]; if(!st) return; st.slider.value=ch.v; if(ch.o) startSound(ch.k); else stopSound(ch.k); }); return true; } catch{ return false; } }
+
+document.getElementById('shareLink').addEventListener('click', ()=>{ saveToHash(); navigator.clipboard.writeText(location.href).then(()=>flash('Share link copied to clipboard!')).catch(()=>flash('Link updated. Copy from address bar.')); });
+
+/************ Timer ************/
+let timerSecs=25*60, timerRunning=false, timerInt=null; const timerBtn=document.getElementById('timer'); function renderTimer(){ const m=Math.floor(timerSecs/60).toString().padStart(2,'0'); const s=(timerSecs%60).toString().padStart(2,'0'); timerBtn.textContent=`⏱️ ${m}:${s}`; } renderTimer();
+timerBtn.addEventListener('click', ()=>{ if(!timerRunning){ timerRunning=true; timerBtn.classList.add('primary'); timerInt=setInterval(()=>{ timerSecs--; renderTimer(); if(timerSecs<=0){ clearInterval(timerInt); timerRunning=false; timerBtn.classList.remove('primary'); timerSecs=25*60; renderTimer(); if(ctx&&isPlaying) ctx.suspend(); flash('Time! Break time ☕'); } },1000); } else { timerRunning=false; timerBtn.classList.remove('primary'); clearInterval(timerInt); } });
+
+/************ Theme toggle ************/
+const themeBtn=document.getElementById('themeToggle'); function applyTheme(th){ document.documentElement.setAttribute('data-theme', th==='day'?'day':'night'); themeBtn.textContent = th==='day'? '🌙 Night' : '🌗 Day'; document.getElementById('themeColor').setAttribute('content', th==='day'? '#f7fbff':'#0f1020'); if(window.__setBgTheme) window.__setBgTheme(th==='day'?'day':'night'); }
+applyTheme('night'); themeBtn.addEventListener('click', ()=>{ theme = theme==='day'?'night':'day'; applyTheme(theme); saveToHash(); });
+
+/************ Notifications ************/
+let flashTimeout=null; function flash(msg){ let el=document.getElementById('flash'); if(!el){ el=document.createElement('div'); el.id='flash'; document.body.appendChild(el); Object.assign(el.style,{position:'fixed',left:'50%',top:'18px',transform:'translateX(-50%)',padding:'10px 14px',borderRadius:'10px',background:'rgba(0,0,0,0.6)',border:'1px solid rgba(255,255,255,0.2)',color:'#fff',zIndex:99,fontSize:'14px',backdropFilter:'blur(6px)'}); } el.textContent=msg; el.style.opacity='1'; clearTimeout(flashTimeout); flashTimeout=setTimeout(()=>{ el.style.transition='opacity .5s ease'; el.style.opacity='0'; },1200); }
+
+/************ Keyboard ************/
+let selectedIndex=0; addEventListener('keydown',(e)=>{ if(e.code==='Space'){ e.preventDefault(); playBtn.click(); } const mapKeys=['1','2','3','4','5','6','7','8','9','0','-','=']; const idx=mapKeys.indexOf(e.key); if(idx!==-1){ e.preventDefault(); const key=SOUND_DEFS[idx]?.key; if(key){ toggle(key); state[key].wrap.focus(); selectedIndex=idx; } } if(e.key==='ArrowUp'){ e.preventDefault(); const ch=state[SOUND_DEFS[selectedIndex].key]; ch.slider.value=Math.min(1, parseFloat(ch.slider.value)+0.02).toFixed(2); ch.slider.dispatchEvent(new Event('input')); } if(e.key==='ArrowDown'){ e.preventDefault(); const ch=state[SOUND_DEFS[selectedIndex].key]; ch.slider.value=Math.max(0, parseFloat(ch.slider.value)-0.02).toFixed(2); ch.slider.dispatchEvent(new Event('input')); } });
+
+/************ Audio context bootstrapping ************/
+addEventListener('touchstart', ()=> window.ensureAudio(), { once:true, passive:true });
+addEventListener('pointerdown', ()=> window.ensureAudio(), { once:true });
+
+/************ Init ************/
+if(!loadFromHash()) saveToHash();
+</script>
+
+<script>
+/**********************
+ * PWA: Manifest + Service Worker helper
+ **********************/
+// Create a minimal manifest as a Blob URL (works inline)
+(function(){
+  const manifest = {
+    name: "Relaxation App — Ambient Mixer",
+    short_name: "Relaxation",
+    start_url: ".",
+    display: "standalone",
+    background_color: "#0f1020",
+    theme_color: "#0f1020",
+    icons: [
+      { src: "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0nMTAyNCcgaGVpZ2h0PScxMDI0JyB2aWV3Qm94PScwIDAgMTAyNCAxMDI0JyBmaWxsPSdub25lJyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnPjxyZWN0IHdpZHRoPScxMDI0JyBoZWlnaHQ9JzEwMjQnIHJ4PScxOTInIGZpbGw9JyMwZjEwMjAnLz48Y2lyY2xlIGN4PSc1MTInIGN5PSc1MTInIHI9JzI3NicgZmlsbD0nIzdjZDRmZicvPjwvc3ZnPg==", sizes: "512x512", type: "image/svg+xml"}
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('link'); link.rel='manifest'; link.href=url; document.head.appendChild(link);
+})();
+
+// IMPORTANT: Service workers cannot be registered from a blob/data URL.
+// For offline support on GitHub Pages, place a file named `sw.js` next to this HTML
+// and it will be registered below.
+(function(){
+  if(!('serviceWorker' in navigator)) return;
+  if(location.protocol === 'file:') { console.warn('Service worker requires HTTPS or localhost'); return; }
+  navigator.serviceWorker.register('sw.js').then(()=>{
+    console.log('SW registered');
+  }).catch((err)=>{
+    console.warn('SW not found yet. Upload sw.js for offline support.', err);
+  });
+})();
+
+// PWA install button
+let deferredPrompt=null; window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferredPrompt=e; document.getElementById('installBtn').disabled=false; });
+document.getElementById('installBtn').addEventListener('click', async ()=>{ if(!deferredPrompt) return flash('If supported, use browser menu: Install App'); deferredPrompt.prompt(); const {outcome}=await deferredPrompt.userChoice; flash(outcome==='accepted'?'Installing…':'Install dismissed'); deferredPrompt=null; });
+</script>
+</body>
+</html>
